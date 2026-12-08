@@ -1,16 +1,15 @@
-body {
-    height: 2084px; 
-    width: 3126px; 
-    position: relative;
-    margin: 0;
-    background: url('assets/Background.png') no-repeat;
-    background-size: cover;
-    overflow: hidden;
+@font-face {
+  font-family: 'MyFont';
+  src: url('/assets/fonts/recharge bd.otf') format('opentype');
+  font-display: swap;
 }
 
-@font-face {
-    font-family: 'MyFont';
-    src: url('/assets/fonts/recharge bd.otf') format('truetype'); 
-    font-weight: lighter;
-    font-style: normal;
-  }
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #0a0c1d;
+  color: #e8ebff;
+  -webkit-font-smoothing: antialiased;
+}
+
+*, *::before, *::after { box-sizing: border-box; }

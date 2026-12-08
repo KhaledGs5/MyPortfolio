@@ -1,466 +1,357 @@
+<!-- ======================= GAME VIEW ======================= -->
+<div class="game" #viewport [class.hidden]="classic" [class.orbiting]="!!orbit" [class.abouting]="about" [class.touch]="touch" aria-label="Interactive portfolio">
+  <div class="world" #world [style.width.px]="worldW" [style.height.px]="worldH">
 
-<p id="Guide"
-    style="left: 100px; top: 1600px; font-family: MyFont;" 
-    >Go Up To Discover The Portfolio</p>
-
-<div id="Character" 
-    [ngStyle]="{
-        'left': xpos + 'px', 
-        'top': ypos + 'px', 
-        'transform': 'scaleX(' + scale + ') rotate(' + -rotangle + 'deg)', 
-        'background-image': 'url(\'assets/' + sprite + '\')',
-        'display': 'flex',
-        'justify-content': 'center',
-    }"
-    [ngClass]="getAnimationClass()">
-    <div *ngIf="!seeinfo && !inPlanet"     
-    [ngStyle]="{ 
-        'transition' : 'all 0.2s',
-        'color': 'aliceblue',
-        'font-family': 'MyFont',
-        'transform': 'scaleX(' + scale + ') rotate(' + -rotangle + 'deg)', 
-        'margin-top' : '20px',
-    }">Hold F</div>
-</div>
-<div id="Message"
-    [ngStyle]="{ 
-        'width': MessageWidth + 'px',
-        'left' : (xpos + 180) + 'px', 
-        'top' : (ypos - 10) + 'px', 
-        'background-image': 'url(\'assets/' + messageimg + '\')',
-    }"
-    >
-</div>
-<div id="Container"
-    [ngStyle]="{
-        'left' : (xpos + 230) - ((scale === 1) ? 500 : 0) + 'px', 
-        'top' : (ypos - 200) + 'px',
-        'width': InfoWidth*8 + 'px',
-        'height': InfoHeight*7 +'px',
-        'visibility': (seeinfo ? 'visible' : 'hidden'), 
-    }"
->
-    <div id="MyDesc"
-    [ngStyle]="{
-        'width': InfoWidth*6 + 'px',
-        'visibility': (seeinfo ? 'visible' : 'hidden'),
-        'left' : 0 + 'px', 
-        'top' : 140 + 'px',
-    }"
-    >
-        &nbsp;<span style="color: lightblue;">Khaled&nbsp;Gassara</span> <br>
-        <span>Computer&nbsp;Science&nbsp;Student</span>
-        <p style="color: azure; font-size: 13px;">
-            Hello&nbsp;I'm&nbsp;Khaled&nbsp;Gassara,&nbsp;a <br>
-            third-year&nbsp;student&nbsp;at&nbsp;the&nbsp;National <br>
-            School&nbsp;of&nbsp;Computer&nbsp;Science&nbsp;(ENSI),<br>Tunisia.<br><br>
-            <a style="text-decoration: none; color: antiquewhite;">&nbsp;&nbsp;Phone&nbsp;:&nbsp;+216&nbsp;50&nbsp;424&nbsp;900</a>
-        </p>
-    </div>
-
-    <div id="MyImg"    
-        [ngStyle]="{
-            'width': InfoWidth*2.56 + 'px',
-            'height': InfoHeight*2.56 +'px',
-            'visibility': (seeinfo ? 'visible' : 'hidden'),
-            'left' : 0 + 'px', 
-            'top' : 0 + 'px',
-        }"
-        >
-
-    </div>
-
-    <a href="https://www.linkedin.com/in/khaled-gassara/" id="Info"
-        (mouseover)="infoselected = 'Linkedin'"
-        [ngStyle]="{ 
-            'width': InfoWidth + ((infoselected === 'Linkedin') ? 2 : 0) + 'px',
-            'height': InfoHeight + ((infoselected === 'Linkedin') ? 2 : 0) +'px',
-            'left' : 350 - ((scale === 1) ? 430 : 0) + 'px', 
-            'top' : 0 + 'px',
-            'visibility': (seeinfo ? 'visible' : 'hidden'),
-            'border': ((infoselected === 'Linkedin') ? 4 : 0) + 'px solid white',
-        }"
-        style="background-image: url(../../assets/LinkedinLogo.png);"
-        target="_blank"
-    >
-    </a>
-
-    <a href="https://www.facebook.com/khaledgassara55" id="Info"
-        (mouseover)="infoselected = 'Facebook'"
-        [ngStyle]="{ 
-            'width': InfoWidth + ((infoselected === 'Facebook') ? 2 : 0) + 'px',
-            'height': InfoHeight + ((infoselected === 'Facebook') ? 2 : 0) +'px',
-            'left' : 350 - ((scale === 1) ? 430 : 0) + 'px', 
-            'top' : 70 + 'px',
-            'visibility': (seeinfo ? 'visible' : 'hidden'),
-            'border': ((infoselected === 'Facebook') ? 4 : 0) + 'px solid white',
-        }"
-        style="background-image: url(../../assets/FacebookLogo.png);"
-        target="_blank"
-    >
-    </a>
-
-    <a href="https://codeforces.com/profile/KhaledGs" id="Info"
-        (mouseover)="infoselected = 'CodeForces'"
-        [ngStyle]="{ 
-            'width': InfoWidth + ((infoselected === 'CodeForces') ? 2 : 0) + 'px',
-            'height': InfoHeight + ((infoselected === 'CodeForces') ? 2 : 0) + 'px',
-            'left' : 350 - ((scale === 1) ? 430 : 0) + 'px', 
-            'top' : 140 + 'px',
-            'visibility': (seeinfo ? 'visible' : 'hidden'),
-            'border': ((infoselected === 'CodeForces') ? 4 : 0) + 'px solid white',
-        }"
-        style="background-image: url(../../assets/CodeForcesLogo.png);"
-        target="_blank"
-    >
-    </a>
-
-    <a href="https://github.com/KhaledGs5" id="Info"
-        (mouseover)="infoselected = 'Github'"
-        [ngStyle]="{ 
-            'width': InfoWidth + ((infoselected === 'Github') ? 2 : 0) + 'px',
-            'height': InfoHeight + ((infoselected === 'Github') ? 2 : 0) + 'px',
-            'left' : 350 - ((scale === 1) ? 430 : 0) + 'px', 
-            'top' : 210 + 'px',
-            'visibility': (seeinfo ? 'visible' : 'hidden'),
-            'border': ((infoselected === 'Github') ? 4 : 0) + 'px solid white',
-        }"
-        style="background-image: url(../../assets/GithubLogo.png);"
-        target="_blank"
-    >
-    </a>
-
-    <div id="Info"
-    (mouseover)="infoselected = 'Gmail'"
-    [ngStyle]="{ 
-        'width': InfoWidth + ((infoselected === 'Gmail') ? 2 : 0) + 'px',
-        'height': InfoHeight + ((infoselected === 'Gmail') ? 2 : 0) + 'px',
-        'left' : 350 - ((scale === 1) ? 430 : 0) + 'px', 
-        'top' : 280 + 'px',
-        'visibility': (seeinfo ? 'visible' : 'hidden'),
-        'border': ((infoselected === 'Gmail') ? 4 : 0) + 'px solid white',
-    }"
-    style="background-image: url(../../assets/GmailLogo.png); opacity: 0.9;"
-    target="_blank"
-    >
-    </div>
-    <div id="Gmail" style="top: 288px;"
-        [ngStyle]="{
-            'left': 420 - ((scale === 1) ? 750 : 0) + 'px',
-            'width': (showEmail ? 210 : 0) + 'px',
-            'visibility': ((seeinfo && showEmail) ? 'visible' : 'hidden'),
-        }"
-    >
-    khaled.gassara&#64;ensi-uma.tn
-    </div>
-
-    <p id="InfoMessage"
-        [ngStyle]="{ 
-            'visibility': (seeinfo ? 'visible' : 'hidden'),
-        }"
-        >
-        Use&nbsp;↑&nbsp;and&nbsp;↓<br>
-        to&nbsp;navigate&nbsp;between<br>
-        options&nbsp;and&nbsp;then<br>
-        press&nbsp;enter.
+    <p class="guide" [class.gone]="started">
+      @if (touch) { Hold <kbd>▲</kbd> to fly up and explore ↑ } @else { Hold <kbd>W</kbd> or <kbd>Space</kbd> to fly up and explore ↑ }
     </p>
-</div>
 
+    @for (p of planets; track p.id) {
+      <div class="planet-wrap" [class.near]="near?.id === p.id" [class.open]="orbit?.id === p.id"
+        [style.left.px]="p.x" [style.top.px]="p.y" [style.width.px]="p.size" [style.height.px]="p.size">
+        <span class="halo"></span>
+        <button type="button" class="planet" [class.animated]="p.animated"
+          [style.background-image]="'url(assets/' + p.image + ')'" (click)="planetClick(p)">
+          <span class="planet-label">{{ p.label }}</span>
+          <span class="planet-hint">@if (touch) { Tap to explore } @else { Press <kbd>Enter</kbd> or click }</span>
+        </button>
+      </div>
 
-<!-- Palnetss -->
+      <div class="orbit" [class.open]="orbit?.id === p.id"
+        [style.left.px]="p.x + p.size / 2" [style.top.px]="p.y + p.size / 2">
+        <span class="ring" [style.width.px]="p.size + 164" [style.height.px]="p.size + 164"></span>
+        @for (m of moons[p.id]; track $index; let i = $index) {
+          <button type="button" class="moon" [class.sel]="orbit?.id === p.id && sel === i" [style]="m.style"
+            (click)="selectMoon(i)" [attr.tabindex]="orbit?.id === p.id ? 0 : -1">
+            <span class="moon-body">
+              @if (m.img) { <span class="moon-logo"><img [src]="'assets/' + m.img" alt="" /></span> }
+              @else if (m.icon) { <span class="moon-icon">{{ m.icon }}</span> }
+              @else { <span class="moon-logo text">{{ m.text }}</span> }
+            </span>
+            <span class="moon-label">{{ m.label }}</span>
+          </button>
+        }
+      </div>
+    }
 
+    <div class="ground" style="left: 0"></div>
+    <div class="ground flip" style="left: 1030px"></div>
+    <div class="ground" style="left: 2076px"></div>
 
+    <div class="player" #player>
+      @if (bubble >= 0 && !panel && !orbit && !about) {
+        <div class="bubble">{{ bubbles[bubble] }}</div>
+      }
 
-<div class="Planet" id="Skills"
-    style="background-image: url(../../assets/Skills.png);
-       font-size: 35px;
-       font-weight: bold;
-       color: rgb(172, 205, 209);
-       font-family: MyFont;
-       top: 1000px;
-       left: 500px;
-       text-shadow:
-        -2px -2px 0 #000, 
-        2px -2px 0 #000,  
-        -2px 2px 0 #000,  
-        2px 2px 0 #000;
-    "
-    [ngStyle]="{
-        'width': (inSkillsPlanet ? '430px' : '400px'),
-        'height': (inSkillsPlanet ? '430px' : '400px'),
-        'opacity': (inSkillsPlanet ? '1' : '0.5'),
-    }"
->
-Skills
-<p id="planetMessage" ></p>
-</div>
-
-
-<div class="Planet" id="Education"
-    style="background-image: url(../../assets/Education.png);
-       font-size: 35px;
-       font-weight: bold;
-       color: rgb(172, 205, 209);
-       font-family: MyFont;
-       top: 200px;
-       left: 1800px;
-       text-shadow:
-        -2px -2px 0 #000, 
-        2px -2px 0 #000,  
-        -2px 2px 0 #000,  
-        2px 2px 0 #000;
-       z-index: -1;
-    "
-    [ngStyle]="{
-        'width': (inEductPlanet ? '430px' : '400px'),
-        'height': (inEductPlanet ? '430px' : '400px'),
-        'opacity': (inEductPlanet ? '1' : '0.5'),
-    }"
->
-Education
-<p id="planetMessage" ></p>
-</div>
-
-<div class="Planet" id="Experience"
-    style="background-image: url(../../assets/Experience.png);
-       font-size: 35px;
-       font-weight: bold;
-       color: rgb(172, 205, 209);
-       font-family: MyFont;
-       top: 200px;
-       left: 500px;
-       text-shadow:
-        -2px -2px 0 #000, 
-        2px -2px 0 #000,  
-        -2px 2px 0 #000,  
-        2px 2px 0 #000;
-       z-index: -1;
-    "
-    [ngStyle]="{
-        'width': (inExpPlanet ? '430px' : '400px'),
-        'height': (inExpPlanet ? '430px' : '400px'),
-        'opacity': (inExpPlanet ? '1' : '0.5'),
-    }"
->
-Experience
-<p id="planetMessage" ></p>
-</div>
-
-<div class="Planet" id="ProjectAnimation"
-    style="background-image: url(../../assets/ProjectPlanetSeq.png);
-       font-size: 35px;
-       font-weight: bold;
-       color: rgb(172, 205, 209);
-       font-family: MyFont;
-       top: 1000px;
-       left: 1800px;
-       text-shadow:
-        -2px -2px 0 #000, 
-        2px -2px 0 #000,  
-        -2px 2px 0 #000,  
-        2px 2px 0 #000;
-        z-index: -1;
-        background-size: cover;
-    "
-    [ngStyle]="{
-        'width': '480px',
-        'height': '480px',
-        'opacity': (inProjectPlanet ? '1' : '0.5'),
-    }"
->
-Projects
-<p id="planetMessage" ></p>
-</div>
-
-
-<!-- Palnets Kidss -->
-
-
-<div *ngFor="let exp of MyExperience; let i = index" 
-    id="ExpKid"
-    [ngStyle]="{
-        'width': '150px',
-        'height': '150px',
-        'top' : (discoverExpPlanet ? (calculatePosition(60, 350, 650,350,i).y) + 'px' : '350px'),
-        'left' : (discoverExpPlanet ? (calculatePosition(60, 350, 650,350,i).x) + 'px' : '650px'),
-        'opacity': (discoverExpPlanet ? '1' : '0.1'),
-        'border': ((exp.sel == ExpPlanetIndex) ? '2px solid white' : ''),
-        'border-radius': '50%',
-    }"
-    style="
-        background-image: url(../../assets/ExperienceKid.png);
-        background-size: cover;
-        position: absolute;
-        text-align: center;
-        font-size: 10px;
-        transition: left 0.8s, top 0.8s, opacity 0.8s, border 0.2s;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-    ">
-    <div *ngIf="exp.sel === ExpPlanetIndex" style="font-size: 12px; font-weight: bold; font-family: MyFont; color: aliceblue; position: absolute; top: -20px;">
-        {{ ! showDesc ? 'Click E' : 'Hide With E' }}
+      <!-- About me: hologram projected from the raised hand -->
+      <div class="holo" [class.show]="about" [class.left]="aboutSide === 'l'">
+        <span class="holo-orb"></span>
+        <span class="holo-beam"></span>
+        <div class="holo-card" #holoCard role="dialog" aria-label="About me" [attr.aria-hidden]="!about">
+          <button type="button" class="holo-close" (click)="closeAbout()" aria-label="Close">✕</button>
+          <div class="holo-top">
+            <img class="holo-avatar" src="assets/Myimage.png" [alt]="profile.name" />
+            <div>
+              <p class="eyebrow">{{ profile.available }}</p>
+              <h2 class="holo-name">{{ profile.name }}</h2>
+              <p class="role">{{ profile.title }}</p>
+              <p class="muted">{{ profile.location }}</p>
+            </div>
+          </div>
+          <p class="holo-text">{{ profile.tagline }} Software engineer (ENSI 2025): Flutter apps for Android &amp; Windows, real-time systems, fintech testing at Telnet and AI agents at KPIT.</p>
+          <div class="holo-stats">
+            @for (st of profile.stats; track st.label) { <div><b>{{ st.value }}</b><span>{{ st.label }}</span></div> }
+          </div>
+          <div class="holo-links">
+            <button type="button" class="btn primary" (click)="copyEmail()">✉ {{ copied ? 'Copied!' : 'Email' }}</button>
+            @for (l of profile.links; track l.label) {
+              <a class="btn icon" [href]="l.url" target="_blank" rel="noopener" [attr.aria-label]="l.label" [title]="l.label"><img [src]="'assets/' + l.icon" alt="" /></a>
+            }
+            <a class="btn" [href]="profile.resume" target="_blank" rel="noopener">📄 CV</a>
+            <button type="button" class="link" (click)="openPanel('about')">More →</button>
+          </div>
+        </div>
+      </div>
+      <div class="bob" #bob>
+        <div class="sprite" #sprite></div>
+      </div>
     </div>
-    <img [src]="exp.image" [alt]="exp.name" style="width: 80%; height: 50%; object-fit: contain; z-index: 1;">
-    <p style="font-size: 12px; font-weight: bold; font-family: MyFont; color: aliceblue; margin-top: -5px; width: 80%; height: 50%;">{{ exp.desc }}</p>
-</div>
+  </div>
 
-
-<div *ngFor="let educt of MyEducation; let i = index" 
-    id="EductKid"
-    [ngStyle]="{
-        'width': '100px',
-        'height': '100px',
-        'top' : (discoverEductPlanet ? (calculatePosition(-40 + i*170, 280, 1950,350,1).y) + 'px' : '350px'),
-        'left' : (discoverEductPlanet ? (calculatePosition(-40 + i*170, 280, 1950,350,1).x) + 'px' : '1950px'),
-        'opacity': (discoverEductPlanet ? '1' : '0.1'),
-    }"
-    style="
-        background-image: url(../../assets/EducationKid.png);
-        background-size: cover;
-        background-position: center;
-        position: absolute;
-        text-align: center;
-        font-size: 10px;
-        transition: left 0.8s, top 0.8s, opacity 0.8s, border 0.2s;
-        align-items: center;
-        display: flex;
-        justify-content: center;
-    ">
-    <img [src]="educt.image" [alt]="educt.name" style="width: 100%; height: 100%; object-fit: contain; z-index: 1;">
-</div>
-
-
-
-<div *ngFor="let skill of MySkills; let i = index" 
-    [ngStyle]="{
-        'width': '100px',
-        'height': '100px',
-        'top' : (discoverSkillsPlanet ? (calculatePosition(60, 300, 665,1165,i).y) + 'px' : '1150px'),
-        'left' : (discoverSkillsPlanet ? (calculatePosition(60, 300, 665,1165,i).x) + 'px' : '650px'),
-        'opacity': (discoverSkillsPlanet ? '1' : '0.1'),
-        'border': ((skill.sel == SkillsPlanetIndex) ? '2px solid white' : ''),
-        'border-radius': '50%',
-    }"
-    style="
-        background-image: url(../../assets/SkillsKid.png);
-        background-size: cover;
-        background-position: center;
-        position: absolute;
-        text-align: center;
-        font-size: 10px;
-        transition: left 0.8s, top 0.8s, opacity 0.8s, border 0.2s;
-        align-items: center;
-        display: flex;
-        justify-content: center;
-    ">
-    <div *ngIf="skill.sel === SkillsPlanetIndex" style="font-size: 12px; font-weight: bold; font-family: MyFont; color: aliceblue; position: absolute; top: -20px;">
-        {{ ! showDesc ? 'Click E' : 'Hide With E' }}
+  <!-- HUD -->
+  <header class="hud-top">
+    <button type="button" class="brand" (click)="openAbout()">
+      <img src="assets/Myimage.png" alt="" />
+      <span><b>{{ profile.name }}</b><small>{{ profile.title }}</small></span>
+    </button>
+    <nav>
+      @for (n of nav; track n.id) {
+        <button type="button" [class.active]="panel === n.id" (click)="travel(n.id)">{{ n.label }}</button>
+      }
+    </nav>
+    <div class="hud-actions">
+      <a class="btn primary" [href]="profile.resume" target="_blank" rel="noopener"><span class="full">Resume</span><span class="short">CV</span> ↓</a>
+      <button type="button" class="btn icon" (click)="toggleSound()" [attr.aria-label]="soundOn ? 'Mute' : 'Unmute'">{{ soundOn ? '🔊' : '🔇' }}</button>
+      <button type="button" class="btn" (click)="setClassic(true)" aria-label="Classic view"><span class="full">Classic view</span><span class="short">☰</span></button>
     </div>
-    <img [src]="skill.image" [alt]="skill.name" style="width: 100%; height: 100%; object-fit: contain;">
-</div>
+  </header>
 
-
-
-<div *ngFor="let project of MyProjects;" 
-    [ngStyle]="{
-        'width': (discoverProjectPlanet ? '100px' : '35px'),
-        'height': (discoverProjectPlanet ? '100px' : '35px'),
-        'top' : (discoverProjectPlanet ? (calculatePosition(project.angle, project.radius, 2040,1240,project.index).y) + 'px' : '1215px'),
-        'left' : (discoverProjectPlanet ? (calculatePosition(project.angle, project.radius, 2040,1240,project.index).x) + 'px' : '2015px'),
-        'opacity': (discoverProjectPlanet ? '1' : '0'),
-        'transition': discoverProjectPlanet ? 'opacity 1.5s ease-in, left 0.8s, top 0.8s, width 1s ease-in, border 0.2s, height 1s ease-in' : 'opacity 0.8s ease-out,left 0.8s, top 0.8s, width 1s ease-out, height 1s ease-out',
-        'border': ((project.sel == PrjPlanetIndex) ? '2px solid white' : ''),
-        'border-radius': '50%',
-    }"
-    style="
-        background-image: url(../../assets/ProjectKid.png);
-        background-size: cover;
-        background-position: center;
-        position: absolute;
-        text-align: center;
-        font-size: 10px;
-        align-items: center;
-        display: flex;
-        justify-content: center;
-    ">
-    <div *ngIf="project.sel === PrjPlanetIndex" style="font-size: 12px; font-weight: bold; font-family: MyFont; color: aliceblue; position: absolute; top: -20px;">
-        {{ ! showDesc ? 'Click E' : 'Hide With E' }}
+  <!-- On-screen controls (mouse and touch) -->
+  <div class="pad" (contextmenu)="$event.preventDefault()">
+    <div class="pad-group">
+      <button type="button" class="pad-btn" aria-label="Move left"
+        (pointerdown)="press('arrowleft', true, $event)" (pointerup)="press('arrowleft', false)"
+        (pointercancel)="press('arrowleft', false)" (lostpointercapture)="press('arrowleft', false)">◀</button>
+      <button type="button" class="pad-btn" aria-label="Move right"
+        (pointerdown)="press('arrowright', true, $event)" (pointerup)="press('arrowright', false)"
+        (pointercancel)="press('arrowright', false)" (lostpointercapture)="press('arrowright', false)">▶</button>
     </div>
-    <img [src]="project.image" [alt]="project.name" style="width: 100%; height: 100%; object-fit: contain;">
-</div>
-
-
-
-<div class="KidPlanetDesc"
-    [ngStyle]="{
-        'width': '200px',
-        'height': '300px',
-        'border-radius' : '5px',
-        'position': 'absolute',
-        'top' : YDescPos + 'px',
-        'left' : XDescPos + 'px',
-        'opacity': (showDesc ? '1' : '0'),
-        'background-image': 'url(../../assets/Desc.jpg)',
-        'background-size': 'cover',
-        'background-position': 'center',
-        'transition' : 'opacity 0.5s',
-        'display': 'flex',
-        'flex-direction': 'column',
-        'align-items': 'center',
-        'justify-content': 'start',
-        'padding': '45px',
-        'box-sizing': 'border-box',
-        'box-shadow': '0px 0px 5px rgba(0, 0, 0, 0.2)',
-        'font-size': DescFontSize + 'px',
-        'font-weight': 'bold',
-        'font-family': 'MyFont',
-        'text-align': 'center',
-        'color': 'aliceblue',
-        'white-space': 'pre-line',
-    }"
->
-<div>
-    {{ desc }}
-</div>
-<div *ngIf="prjgit !== 'Unavailable'" style="
-    display: flex;
-    flex-direction: row;
-    justify-content: center;
-    align-items: center;
-    margin-top: 15px;
-">
-    <div style="
-            background-image: url(../../assets/GithubLogo.png); width: 30px; height: 30px;
-            border-radius: 10px;
-            background-size: 100%;
-            background-position: center;
-            margin-right: 5px;">
-        <a href="https://github.com/KhaledGassara"
-            style="
-                width: 100%;
-                height: 100%;
-                text-decoration: none;"
-            target="_blank"
-        >
-        </a>
+    @if (near && !orbit) {
+      <button type="button" class="pad-act" (click)="openOrbit(near)">✨ Explore {{ near.label }}</button>
+    }
+    <div class="pad-group">
+      <button type="button" class="pad-btn" aria-label="Go down"
+        (pointerdown)="press('arrowdown', true, $event)" (pointerup)="press('arrowdown', false)"
+        (pointercancel)="press('arrowdown', false)" (lostpointercapture)="press('arrowdown', false)">▼</button>
+      <button type="button" class="pad-btn fly" aria-label="Fly up"
+        (pointerdown)="press('arrowup', true, $event)" (pointerup)="press('arrowup', false)"
+        (pointercancel)="press('arrowup', false)" (lostpointercapture)="press('arrowup', false)">▲<small>fly</small></button>
     </div>
-    <span>{{prjgit}} </span>
+  </div>
+
+  <div class="controls">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Z</kbd><kbd>Q</kbd> / arrows move</span>
+    <span><kbd>Space</kbd> fly</span>
+    <span><kbd>Enter</kbd> open planet</span>
+    <span><kbd>F</kbd> about me</span>
+    <span>or use the buttons</span>
+  </div>
+
+  <div class="minimap" [style.width.px]="worldW * mapScale" [style.height.px]="mapH" (click)="mapClick($event)" title="Click to travel">
+    @for (p of planets; track p.id) {
+      <span class="map-planet" [class.near]="near?.id === p.id"
+        [style.left.px]="(p.x + p.size / 2) * mapScale" [style.top.px]="(p.y + p.size / 2) * mapScale"
+        [style.width.px]="p.size * mapScale * 0.7" [style.height.px]="p.size * mapScale * 0.7">
+        <i>{{ p.label }}</i>
+      </span>
+    }
+    <span class="map-view" #mapView></span>
+    <span class="map-dot" #mapDot></span>
+  </div>
+
+  <!-- Moon detail card -->
+  @if (orbit) {
+    <aside class="dock" [attr.data-planet]="orbit.id">
+      <div class="dock-head">
+        <span class="dock-title">{{ orbit.label }}</span>
+        <span class="dock-count">{{ sel + 1 }} / {{ moons[orbit.id].length }}</span>
+        <span class="dots">
+          @for (m of moons[orbit.id]; track $index; let i = $index) {
+            <button type="button" [class.on]="i === sel" (click)="selectMoon(i)" [attr.aria-label]="m.label"></button>
+          }
+        </span>
+        <button type="button" class="nav-btn" (click)="selectMoon(sel - 1)" aria-label="Previous">‹</button>
+        <button type="button" class="nav-btn" (click)="selectMoon(sel + 1)" aria-label="Next">›</button>
+        <button type="button" class="nav-btn" (click)="closeOrbit()" aria-label="Close">✕</button>
+      </div>
+
+      @for (key of [orbit.id + sel]; track key) {
+        <div class="dock-body" (touchstart)="swipeStart($event)" (touchend)="swipeEnd($event)">
+          @switch (orbit.id) {
+            @case ('experience') {
+              @if (experience[sel]; as e) {
+                <div class="card-top">
+                  <div class="logo">@if (e.logo) { <img [src]="'assets/' + e.logo" [alt]="e.company" /> } @else { <span>{{ e.company }}</span> }</div>
+                  <div>
+                    <time>{{ e.period }}@if (e.current) { <i class="live">Now</i> }</time>
+                    <h3>{{ e.role }}</h3>
+                    <p class="muted">{{ e.company }} · {{ e.place }}</p>
+                  </div>
+                </div>
+                <ul>@for (pt of e.points; track $index) { <li [innerHTML]="pt"></li> }</ul>
+                <div class="tags">@for (t of e.tags; track t) { <span>{{ t }}</span> }</div>
+                @if (e.repo) { <a class="btn primary go" [href]="e.repo" target="_blank" rel="noopener"><img src="assets/GithubLogo.png" alt="" /> View code</a> }
+              }
+            }
+            @case ('projects') {
+              @if (projects[sel]; as p) {
+                <div class="hero-thumb">@if (p.image) { <img [src]="'assets/' + p.image" [alt]="p.name" /> } @else { <span>{{ p.icon }}</span> }</div>
+                <p class="kind">{{ p.kind }}@if (p.featured) { <i class="star">★ Featured</i> }</p>
+                <h3>{{ p.name }}</h3>
+                <p class="desc">{{ p.desc }}</p>
+                <div class="tags">@for (t of p.tags; track t) { <span>{{ t }}</span> }</div>
+                <a class="btn primary go" [href]="p.repo" target="_blank" rel="noopener"><img src="assets/GithubLogo.png" alt="" /> View on GitHub</a>
+              }
+            }
+            @case ('skills') {
+              @if (skills[sel]; as g) {
+                <div class="card-top"><span class="big-icon">{{ g.icon }}</span><h3>{{ g.group }}</h3></div>
+                <div class="tags big">@for (s of g.items; track s; let j = $index) { <span [style.animation-delay.ms]="j * 35">{{ s }}</span> }</div>
+              }
+            }
+            @case ('education') {
+              @if (sel < education.length) {
+                @if (education[sel]; as ed) {
+                  <div class="card-top">
+                    <div class="logo"><img [src]="'assets/' + ed.logo" [alt]="ed.school" /></div>
+                    <div><time>{{ ed.period }}</time><h3>{{ ed.degree }}</h3></div>
+                  </div>
+                  <p class="desc">{{ ed.school }}</p>
+                }
+              } @else {
+                <div class="card-top"><span class="big-icon">🗣️</span><h3>Languages</h3></div>
+                <div class="langs">@for (l of languages; track l.name) { <div><b>{{ l.name }}</b><span>{{ l.level }}</span></div> }</div>
+              }
+            }
+          }
+        </div>
+      }
+
+      <div class="dock-foot">
+        <span>@if (touch) { Swipe or tap a moon to browse } @else { <kbd>←</kbd><kbd>→</kbd> browse · <kbd>Enter</kbd> close }</span>
+        <button type="button" class="link" (click)="openPanel(orbit.id)">See all {{ orbit.label | lowercase }} →</button>
+      </div>
+    </aside>
+  }
+
+  <!-- Section panel -->
+  @if (panel) {
+    <div class="scrim" (click)="closePanel()"></div>
+    <section class="panel" role="dialog" [attr.aria-label]="panel">
+      <button type="button" class="close" (click)="closePanel()" aria-label="Close">✕ <small>Esc</small></button>
+      <ng-container *ngTemplateOutlet="section; context: { $implicit: panel }"></ng-container>
+    </section>
+  }
 </div>
-</div>
 
+<!-- ======================= CLASSIC VIEW ======================= -->
+@if (classic) {
+  <div class="classic">
+    <header class="classic-nav">
+      <b>{{ profile.name }}</b>
+      <nav>
+        @for (n of nav; track n.id) {
+          <button type="button" (click)="travel(n.id)">{{ n.label }}</button>
+        }
+      </nav>
+      <button type="button" class="btn primary" (click)="setClassic(false)">🚀 Play the game</button>
+    </header>
+    <main>
+      @for (n of nav; track n.id) {
+        <section class="classic-section" [id]="'sec-' + n.id">
+          <ng-container *ngTemplateOutlet="section; context: { $implicit: n.id }"></ng-container>
+        </section>
+      }
+      <footer>© {{ profile.name }} · Built with Angular</footer>
+    </main>
+  </div>
+}
 
-<!-- Ground -->
+<!-- ======================= SECTION CONTENT ======================= -->
+<ng-template #section let-id>
+  @switch (id) {
+    @case ('about') {
+      <div class="about">
+        <img class="avatar" src="assets/Myimage.png" alt="{{ profile.name }}" />
+        <div>
+          <p class="eyebrow">{{ profile.available }}</p>
+          <h1>{{ profile.name }}</h1>
+          <p class="role">{{ profile.title }}</p>
+          <p class="muted">{{ profile.location }}</p>
+        </div>
+      </div>
+      <p class="lead">{{ profile.summary }}</p>
+      <div class="stats">
+        @for (s of profile.stats; track s.label) {
+          <div><b>{{ s.value }}</b><span>{{ s.label }}</span></div>
+        }
+      </div>
+      <div class="contact">
+        <button type="button" class="btn primary" (click)="copyEmail()">✉ {{ copied ? 'Email copied!' : profile.email }}</button>
+        <a class="btn" [href]="'tel:' + profile.phone">☎ {{ profile.phone }}</a>
+        @for (l of profile.links; track l.label) {
+          <a class="btn" [href]="l.url" target="_blank" rel="noopener"><img [src]="'assets/' + l.icon" alt="" />{{ l.label }}</a>
+        }
+        <a class="btn" [href]="profile.resume" target="_blank" rel="noopener">📄 Resume (PDF)</a>
+      </div>
+    }
 
+    @case ('experience') {
+      <h2><span>02</span> Experience</h2>
+      <ol class="timeline">
+        @for (e of experience; track e.period) {
+          <li [class.current]="e.current">
+            <div class="logo">
+              @if (e.logo) { <img [src]="'assets/' + e.logo" [alt]="e.company" /> } @else { <span>{{ e.company }}</span> }
+            </div>
+            <div class="body">
+              <div class="row">
+                <h3>{{ e.role }} <em>· {{ e.company }}</em></h3>
+                <time>{{ e.period }}</time>
+              </div>
+              <ul>
+                @for (pt of e.points; track $index) { <li [innerHTML]="pt"></li> }
+              </ul>
+              <div class="tags">
+                @for (t of e.tags; track t) { <span>{{ t }}</span> }
+                @if (e.repo) { <a [href]="e.repo" target="_blank" rel="noopener">View code →</a> }
+              </div>
+            </div>
+          </li>
+        }
+      </ol>
+    }
 
-<div class="Ground">
-</div>
-<div class="Ground" id="Grd1">
-</div>
-<div class="Ground" id="Grd2">
-</div>
+    @case ('projects') {
+      <h2><span>03</span> Projects</h2>
+      <div class="projects">
+        @for (p of projects; track p.name) {
+          <a class="project" [class.featured]="p.featured" [href]="p.repo" target="_blank" rel="noopener">
+            <div class="thumb">
+              @if (p.image) { <img [src]="'assets/' + p.image" [alt]="p.name" /> } @else { <span>{{ p.icon }}</span> }
+            </div>
+            <div class="project-body">
+              <p class="kind">{{ p.kind }}</p>
+              <h3>{{ p.name }}</h3>
+              <p class="desc">{{ p.desc }}</p>
+              <div class="tags">@for (t of p.tags; track t) { <span>{{ t }}</span> }</div>
+              <span class="gh"><img src="assets/GithubLogo.png" alt="" /> View on GitHub →</span>
+            </div>
+          </a>
+        }
+      </div>
+    }
 
+    @case ('skills') {
+      <h2><span>04</span> Skills</h2>
+      <div class="skills">
+        @for (g of skills; track g.group) {
+          <div class="skill-group">
+            <h3><span>{{ g.icon }}</span>{{ g.group }}</h3>
+            <div class="tags">@for (s of g.items; track s) { <span>{{ s }}</span> }</div>
+          </div>
+        }
+      </div>
+    }
 
-
-
+    @case ('education') {
+      <h2><span>05</span> Education</h2>
+      <div class="edu">
+        @for (e of education; track e.school) {
+          <div class="edu-card">
+            <img [src]="'assets/' + e.logo" [alt]="e.school" />
+            <div>
+              <h3>{{ e.degree }}</h3>
+              <p>{{ e.school }}</p>
+              <time>{{ e.period }}</time>
+            </div>
+          </div>
+        }
+      </div>
+      <h3 class="sub">Languages</h3>
+      <div class="langs">
+        @for (l of languages; track l.name) { <div><b>{{ l.name }}</b><span>{{ l.level }}</span></div> }
+      </div>
+    }
+  }
+</ng-template>

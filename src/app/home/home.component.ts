@@ -1,694 +1,676 @@
-import { Component, HostListener, OnInit } from '@angular/core';
+import {
+  AfterViewInit, Component, ElementRef, HostListener, Inject, NgZone, OnDestroy, OnInit, PLATFORM_ID, ViewChild,
+} from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import {
+  EDUCATION, EXPERIENCE, LANGUAGES, PLANETS, PROFILE, PROJECTS, Planet, SKILLS, SectionId, WORLD_H, WORLD_W,
+} from './portfolio-data';
+
+// ---- Tuning (px and seconds; movement is frame-rate independent) ----
+const SPRITE = 300;
+const FLOOR_Y = 1760;
+const MAX_X = WORLD_W - SPRITE;
+const RUN_SPEED = 680;
+const FLY_SPEED = 760;
+const GRAVITY = 2400;
+const MAX_FALL = 1150;
+const ACCEL = 14;
+const CAMERA_FOLLOW = 9;
+const MAP_W = 210;
+// Hand position in the last 'see info' frame when facing right (sprite px), and hologram geometry (screen px)
+const HAND_X_RIGHT = 195;
+const HAND_Y = 150;
+const HOLO_INSET = 26;   // hand sits this far in from the card's near edge
+const HOLO_GAP = 46;     // beam length between hand and card
+
+type Anim = 'idle' | 'walk' | 'fly' | 'flame' | 'fall' | 'greet' | 'info' | 'infoOut';
+const ANIMS: Record<Anim, { img: string; cls: string }> = {
+  idle: { img: 'Idle.png', cls: '' },
+  walk: { img: 'WalkSeq.png', cls: 'a-walk' },
+  fly: { img: 'FlySeq.png', cls: 'a-fly' },
+  flame: { img: 'Fly&FlameSeq.png', cls: 'a-flame' },
+  fall: { img: 'Fly&LandSeq.png', cls: 'a-flame' },
+  greet: { img: 'GreetingSeq.png', cls: 'a-greet' },
+  info: { img: 'SeeInfoSeq.png', cls: 'a-info' },       // raises the hand and holds it
+  infoOut: { img: 'SeeInfoSeq.png', cls: 'a-info-out' }, // lowers it again
+};
+
+export interface Moon {
+  label: string;
+  img?: string;      // logo inside a white disc
+  icon?: string;     // emoji fallback
+  text?: string;     // short text fallback (e.g. company initials)
+  style: string;     // orbit offset + stagger, as CSS custom properties
+}
+
+const MOON_TEXTURE: Record<Planet['id'], string> = {
+  experience: 'ExperienceKid.png',
+  education: 'EducationKid.png',
+  skills: 'SkillsKid.png',
+  projects: 'ProjectKid.png',
+};
+
+function orbitRadius(p: Planet): number {
+  return p.size / 2 + 82;
+}
+
+function buildMoons(): Record<Planet['id'], Moon[]> {
+  const raw: Record<Planet['id'], Omit<Moon, 'style'>[]> = {
+    experience: EXPERIENCE.map((e) => ({ label: e.short, img: e.logo || undefined, text: e.logo ? undefined : e.company })),
+    projects: PROJECTS.map((p) => ({ label: p.name, img: p.image || undefined, icon: p.image ? undefined : p.icon })),
+    skills: SKILLS.map((s) => ({ label: s.group, icon: s.icon })),
+    education: [
+      ...EDUCATION.map((e) => ({ label: e.logo.replace('.png', ''), img: e.logo })),
+      { label: 'Languages', icon: '🗣️' },
+    ],
+  };
+  const out = {} as Record<Planet['id'], Moon[]>;
+  for (const p of PLANETS) {
+    const list = raw[p.id];
+    const r = orbitRadius(p);
+    out[p.id] = list.map((m, i) => {
+      const a = -Math.PI / 2 + (i / list.length) * Math.PI * 2;
+      const dx = Math.round(Math.cos(a) * r);
+      const dy = Math.round(Math.sin(a) * r);
+      return { ...m, style: `--dx:${dx}px;--dy:${dy}px;--d:${(i * 0.06).toFixed(2)}s;--tex:url(assets/${MOON_TEXTURE[p.id]})` };
+    });
+  }
+  return out;
+}
+
+const UP = ['w', 'z', 'arrowup', ' '];
+const DOWN = ['s', 'arrowdown'];
+const LEFT = ['a', 'q', 'arrowleft'];
+const RIGHT = ['d', 'arrowright'];
 
 @Component({
   selector: 'app-home',
   templateUrl: './home.component.html',
-  styleUrls: ['./home.component.css']
+  styleUrls: ['./home.component.css'],
 })
-export class HomeComponent implements OnInit {
-
-  fly: boolean = false;
-  flynflame: boolean = false;
-  seeinfo: boolean = false;
-  afterseeinfo: boolean = false;
-  walk: boolean = false;
-  land: boolean = false;
-  greet: boolean = true;
-  welcMessage: boolean = false;
-  controlMessage: boolean = false;
-  seeInfoMessage: boolean = false;
-  showEmail: boolean = false;
-  isGrounded: boolean = true;
-  inSkillsPlanet: boolean = false;
-  inEductPlanet: boolean = false;
-  inExpPlanet : boolean = false;
-  inProjectPlanet : boolean = false;
-  inPlanet: boolean = false;
-  isFloating: boolean = false;
-  discoverSkillsPlanet: boolean = false;
-  discoverEductPlanet: boolean = false;
-  discoverExpPlanet: boolean = false;
-  discoverProjectPlanet: boolean = false;
-  showDesc: boolean = false;
-
-  xpos: number = 45;
-  ypos: number = 1760;
-  step: number = 5;
-  scale: number = -1;
-  rotangle: number = 0;
-  MessageWidth: number = 0;
-  InfoWidth: number = 0;
-  InfoHeight: number = 0;
-  WelcomingMessageDelay: number = 2000;
-  ControlMessageDelay: number = 3000;
-  SeeInfoMessageDelay: number = 2500;
-  InfoIndex: number = 0;
-  Xoffset: number = 0;
-  Gravity: number = 6;
-  ExpPlanetIndex: number = 1;
-  PrjPlanetIndex: number = 1;
-  SkillsPlanetIndex: number = 1;
-  XDescPos: number = 200;
-  YDescPos: number = 200;
-  DescFontSize: number = 10;
-
-  keyState: { [key: string]: boolean } = {}; 
-
-  sprite: string = 'Idle.png';
-  messageimg: string = 'WelcomingMessage.png';
-  infoselected: string = 'Linkedin';
-  planetname: string = 'Skills';
-  desc: string = 'Developed automated test cases for Ingenico terminals using Robot Framework, Python, and multithreading for seamless communication.';
-  prjgit: string = 'Unavailable';
-
-  infolist: string[] = ['Linkedin', 'Facebook', 'CodeForces', 'Github', 'Gmail'];
-
-  MissionEndTime: number = 0; 
-
-  flyTimeout: any; 
-
-
-  // Planets Content --------------------------------
-
-  MySkills = [
-    { name: 'Programming Languages', image: '../../assets/PrgLang.png', sel:1},
-    { name: 'WebDev', image: '../../assets/WebDev.png', sel:2},
-    { name: 'Dev', image: '../../assets/Dev.png', sel:3},
-    { name: 'DB', image: '../../assets/DB.png', sel:4},
-    { name: 'DevOps', image: '../../assets/DevOps.png', sel:5},
-    { name: 'Design', image: '../../assets/Design.png', sel:6},
+export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
+  readonly profile = PROFILE;
+  readonly skills = SKILLS;
+  readonly experience = EXPERIENCE;
+  readonly projects = PROJECTS;
+  readonly education = EDUCATION;
+  readonly languages = LANGUAGES;
+  readonly planets = PLANETS;
+  readonly worldW = WORLD_W;
+  readonly worldH = WORLD_H;
+  readonly mapScale = MAP_W / WORLD_W;
+  readonly mapH = Math.round(WORLD_H * (MAP_W / WORLD_W));
+  readonly nav: { id: SectionId; label: string }[] = [
+    { id: 'about', label: 'About' },
+    { id: 'experience', label: 'Experience' },
+    { id: 'projects', label: 'Projects' },
+    { id: 'skills', label: 'Skills' },
+    { id: 'education', label: 'Education' },
+  ];
+  bubbles = [
+    "Hi, I'm Khaled 👋",
+    'Fly with W / Z / Space, move with A / D or arrows',
+    'Land on a planet and press Enter to explore',
   ];
 
-  MyEducation = [
-    { name: 'ENSI', image: '../../assets/ENSI.png'},
-    { name: 'IPEIS', image: '../../assets/IPEIS.png'},
-  ];
+  readonly moons: Record<Planet['id'], Moon[]> = buildMoons();
 
-  MyExperience = [
-    { name: 'TELNET', image: '../../assets/TELNET.png', desc: 'Summer Internship June-July 2024', sel:1},
-    { name: 'Primatec', image: '../../assets/Primatec.png', desc: 'Summer Internship July-August 2024', sel:2},
-    { name: 'ENSI', image: '../../assets/ENSICristal.png', desc: 'Summer Internship At Cristal Laboratory July-August 2023', sel:3},
-  ];
+  // ---- Template state (changes only on events, never per frame) ----
+  classic = false;
+  panel: SectionId | null = null;
+  near: Planet | null = null;
+  orbit: Planet | null = null;   // planet whose moons are deployed
+  sel = 0;                       // selected moon index
+  bubble = -1;
+  soundOn = true;
+  started = false;
+  copied = false;
+  about = false;                 // hologram 'about me' card above the hand
+  aboutSide: 'r' | 'l' = 'r';    // which way the astronaut faces (card opens that way)
+  touch = false;                 // coarse pointer: phone / tablet
 
-  MyProjects = [
-    { name: 'Fixprostho', image: '../../assets/FixProstho.png', radius : 340, angle: 258, index: 1, sel:1},
-    { name: 'Secure CI/CD Pipeline', image: '../../assets/Jenkins.png', radius : 280, angle: 316, index: 1, sel:2},
-    { name: 'Ninga', image: '../../assets/Ninga.png', radius : 300, angle: 172, index: 1, sel:3},
-  ]
+  @ViewChild('viewport', { static: true }) viewportRef!: ElementRef<HTMLDivElement>;
+  @ViewChild('world', { static: true }) worldRef!: ElementRef<HTMLDivElement>;
+  @ViewChild('player', { static: true }) playerRef!: ElementRef<HTMLDivElement>;
+  @ViewChild('bob', { static: true }) bobRef!: ElementRef<HTMLDivElement>;
+  @ViewChild('sprite', { static: true }) spriteRef!: ElementRef<HTMLDivElement>;
+  @ViewChild('mapDot', { static: true }) mapDotRef!: ElementRef<HTMLDivElement>;
+  @ViewChild('mapView', { static: true }) mapViewRef!: ElementRef<HTMLDivElement>;
+  @ViewChild('holoCard', { static: true }) holoCardRef!: ElementRef<HTMLDivElement>;
 
-  // Planet Kids --------------------------------
-  calculatePosition(angle: number, radius: number, centerX: number, centerY: number, index: number) {
-    const angleInRadians = (index*angle * Math.PI) / 180; 
-    const x = centerX + radius * Math.cos(angleInRadians);
-    const y = centerY + radius * Math.sin(angleInRadians);
-    return { x, y };
+  // ---- Simulation state ----
+  private x = 60;
+  private y = FLOOR_Y;
+  private vx = 0;
+  private vy = 0;
+  private facing = -1;
+  private camX = 0;
+  private camY = WORLD_H;
+  private flyTime = 0;
+  private greetUntil = 0;
+  private infoOutUntil = 0;
+  private autopilot: { planet: Planet; tx: number; ty: number } | null = null;
+  private keys = new Set<string>();
+  private raf = 0;
+  private last = 0;
+  private anim: Anim | null = null;
+  private spriteTransform = '';
+  private bobbing = false;
+  private isBrowser: boolean;
+  private timers: any[] = [];
+
+  private sfx: Record<'walk' | 'fly' | 'land' | 'discover' | 'change', HTMLAudioElement> | null = null;
+
+  constructor(private zone: NgZone, @Inject(PLATFORM_ID) platformId: object) {
+    this.isBrowser = isPlatformBrowser(platformId);
   }
 
-
-  // HTML Varibales ----------------------------
-
-  character!: HTMLElement;
-  ground!: HTMLElement;
-  ground1!: HTMLElement;
-  ground2!: HTMLElement;
-  skills!: HTMLElement;
-  education!: HTMLElement;
-  experience!: HTMLElement;
-  project!: HTMLElement;
-
-  // Sounds
-
-  BackgroundAudio = new Audio();
-  Walking = new Audio();
-  Flying = new Audio();
-  Landing = new Audio();
-  Discover = new Audio();
-  Change = new Audio();
-
-  PlayWalkingSound(): void {
-    if (this.Walking.paused) {
-      this.Walking.src = '../../assets/WalkingAudio.mp3';
-      this.Walking.load();
-      this.Walking.play();
-      this.Walking.playbackRate = 1.8;
-    }
-  }
-  
-  StopWalkingSound(): void {
-    this.Walking.pause();
-  }
-
-  PlayFlyingSound(): void {
-    if (this.Flying.paused) {
-      this.Flying.src = '../../assets/FlyingAudio.mp3';
-      this.Flying.load();
-      this.Flying.play();
-      this.Flying.playbackRate = 1.8;
-      this.Flying.loop = true;
-    }
-  }
-  
-  StopFlyingSound(): void {
-    this.Flying.pause();
-    this.Flying.currentTime = 0;
-  }
-
-  PlayLandingSound(): void {
-    if (this.Landing.paused) {
-      this.Landing.src = '../../assets/LandingAudio.mp3';
-      this.Landing.load();
-      this.Landing.play();
-      this.Landing.playbackRate = 1.8;
-      this.Landing.loop = true;
-    }
-  }
-  
-  StopLandingSound(): void {
-    this.Landing.pause();
-    this.Landing.currentTime = 0;
-  }
-
-  PlayDiscoverSound(): void {
-    if (this.Discover.paused) {
-      this.Discover.src = '../../assets/Discover.mp3';
-      this.Discover.load();
-      this.Discover.play();
-      this.Discover.playbackRate = 1.8;
-      this.Discover.volume = 0.5;
-    }
-  }
-
-  PlayChangeSound(): void {
-      this.Change.src = '../../assets/Change.mp3';
-      this.Change.load();
-      this.Change.play();
-      this.Change.volume = 0.2;
-  }
-  
   ngOnInit(): void {
-    this.greet = true; 
-    this.MissionEndTime = performance.now() + 990; 
-    this.updatePosition();
-    this.getAnimationClass();
-
-    this.character = document.querySelector('#Character') as HTMLElement;
-    this.ground = document.querySelector('.Ground') as HTMLElement;
-    this.ground1 = document.querySelector('#Grd1') as HTMLElement;
-    this.ground2 = document.querySelector('#Grd2') as HTMLElement;
-    this.skills = document.querySelector('#Skills') as HTMLElement;
-    this.education = document.querySelector('#Education') as HTMLElement;
-    this.experience = document.querySelector('#Experience') as HTMLElement;
-    this.project = document.querySelector('#ProjectAnimation') as HTMLElement;
-
-    setInterval(() => this.checkCollision(), 50);
-  }
-
-  // isColliding --------------------------------
-
-  isColliding(elem1: HTMLElement, elem2: HTMLElement): boolean {
-    const rect1 = elem1.getBoundingClientRect();
-    const rect2 = elem2.getBoundingClientRect();
-
-    return !(rect1.right-100 < rect2.left+50 || 
-             rect1.left+100 > rect2.right-50 || 
-             rect1.bottom-50 < rect2.top+50 || 
-             rect1.top+50 > rect2.bottom-50);
-  }
-
-  // Collisionsss --------------------------------
-
-  checkCollision() {
-    if (this.isColliding(this.character, this.skills) || this.isColliding(this.character, this.education) || this.isColliding(this.character, this.experience) || this.isColliding(this.character, this.project)) {
-      this.Gravity = 0;
-      this.isGrounded = true;
-      this.isFloating = true;
-      if(this.isColliding(this.character, this.skills)){
-        this.skills.innerHTML = 'Click Enter <br>To See My Skills';
-        this.planetname = 'Skills';
-        this.inSkillsPlanet = true;
-        if(this.discoverSkillsPlanet){
-            this.skills.innerHTML = 'Use Arrows To Navigate Between Planets<br><br>Click Enter To<br> Hide';
-        }
-      }else if(this.isColliding(this.character, this.education)){
-        this.education.innerHTML = 'Click Enter <br> to see the <br>universities <br>attended';
-        this.planetname = 'Education';
-        this.inEductPlanet = true;
-        if(this.discoverEductPlanet){
-            this.education.innerHTML = 'Click Enter <br>To Hide';
-        }
-      }else if(this.isColliding(this.character, this.experience)){
-        this.experience.innerHTML = 'Click Enter <br> to see <br>My Experience ';
-        this.planetname = 'Experience';
-        this.inExpPlanet = true;
-        if(this.discoverExpPlanet){
-            this.experience.innerHTML = 'Use Arrows To Navigate Between Planets<br><br>Click Enter <br>To Hide';
-        }
-      }else if(this.isColliding(this.character, this.project)){
-        this.project.innerHTML = 'Click Enter <br> to see <br>My Projects';
-        this.planetname = 'Projects';
-        this.inProjectPlanet = true;
-        if(this.discoverProjectPlanet){
-            this.project.innerHTML = 'Click Enter <br>To Hide';
-        }
-      }
-    }else if ((this.isColliding(this.character, this.ground)) || (this.isColliding(this.character, this.ground1)) || (this.isColliding(this.character, this.ground2))) {
-        this.isGrounded = true;
-        this.Xoffset = 0;
-    }else{
-        this.isGrounded = false;
-        this.inEductPlanet = false;
-        this.inExpPlanet = false;
-        this.inSkillsPlanet = false;
-        this.inProjectPlanet = false;
-        this.isFloating = false;
-        this.Gravity = 6;
-        this.Xoffset = 3;
-        this.skills.textContent = 'Skills';
-        this.education.textContent = 'Education';
-        this.experience.textContent = 'Experience';
-        this.project.textContent = 'Projects';
-        this.showDesc = false;
+    if (!this.isBrowser) return;
+    this.touch = window.matchMedia('(pointer: coarse)').matches;
+    this.classic = localStorage.getItem('pf-view') === 'classic';
+    if (this.touch) {
+      this.bubbles = [
+        "Hi, I'm Khaled 👋",
+        'Use ◀ ▶ to move and ▲ to fly',
+        'Fly to a planet and tap it to explore',
+      ];
     }
+    this.soundOn = localStorage.getItem('pf-sound') !== 'off';
   }
 
-  // Inputss --------------------------------
+  ngAfterViewInit(): void {
+    if (!this.isBrowser) return;
+    this.preload();
+    this.greetUntil = performance.now() + 1000;
+    // Deep link: ?at=projects lands directly on a planet with its moons open
+    const at = new URLSearchParams(location.search).get('at');
+    const start = this.planets.find((p) => p.id === at);
+    if (start) {
+      this.x = start.x + start.size / 2 - SPRITE / 2;
+      this.y = start.y + start.size / 2 - SPRITE / 2 - 20;
+      this.greetUntil = 0;
+      this.started = true;
+      this.bubble = -2;
+      this.near = start;
+      setTimeout(() => this.openOrbit(start));
+    }
+    this.z = this.targetZoom();
+    this.camX = this.targetCamX();
+    this.camY = this.targetCamY();
+    this.zone.runOutsideAngular(() => {
+      this.last = performance.now();
+      this.raf = requestAnimationFrame(this.loop);
+    });
+    if (new URLSearchParams(location.search).has('about')) {
+      this.bubble = -2;
+      this.timers.push(setTimeout(() => this.openAbout(), 300));
+    }
+    if (this.bubble === -2) return;
+    this.timers.push(setTimeout(() => (this.bubble = 0), 900));
+    this.timers.push(setTimeout(() => (this.bubble = 1), 3200));
+    this.timers.push(setTimeout(() => (this.bubble = 2), 6200));
+    this.timers.push(setTimeout(() => (this.bubble = -1), 9500));
+  }
+
+  ngOnDestroy(): void {
+    if (!this.isBrowser) return;
+    cancelAnimationFrame(this.raf);
+    this.timers.forEach(clearTimeout);
+    if (this.sfx) Object.values(this.sfx).forEach((a) => a.pause());
+  }
+
+  // ---------------------------------------------------------------- input
 
   @HostListener('window:keydown', ['$event'])
-  handleKeyDown(event: KeyboardEvent) {
-    if(event.key === 'f' && !this.keyState['f']){
-        this.PlayDiscoverSound();
-    }
-    this.keyState[event.key] = true;
-    if (event.key === 'ArrowDown') {
-        this.PlayChangeSound();
-        this.showDesc = false;
-        if(this.isColliding(this.character, this.experience)){
-            this.ExpPlanetIndex++;
-            if (this.ExpPlanetIndex > 3){
-                this.ExpPlanetIndex = 1;
-            }
-        }else if(this.isColliding(this.character, this.project)){
-            this.PrjPlanetIndex++;
-            if (this.PrjPlanetIndex > 3){
-                this.PrjPlanetIndex = 1;
-            }
-        }else if(this.isColliding(this.character, this.skills)){
-            this.SkillsPlanetIndex++;
-            if (this.SkillsPlanetIndex > 6){
-                this.SkillsPlanetIndex = 1;
-            }
-        }else{
-            this.InfoIndex++;
-            if (this.InfoIndex > 4){
-                this.InfoIndex = 0;
-            }
-            this.infoselected = this.infolist[this.InfoIndex];
-        }
-    }
+  onKeyDown(e: KeyboardEvent): void {
+    if (this.classic) return;
+    const k = e.key.toLowerCase();
 
-    if (event.key === 'ArrowUp') {
-        this.PlayChangeSound();
-        this.showDesc = false;
-        if(this.isColliding(this.character, this.experience)){
-            this.ExpPlanetIndex--;
-            if (this.ExpPlanetIndex < 1){
-                this.ExpPlanetIndex = 3;
-            }
-        }else if(this.isColliding(this.character, this.project)){
-            this.PrjPlanetIndex--;
-            if (this.PrjPlanetIndex < 1){
-                this.PrjPlanetIndex = 3;
-            }
-        }else if(this.isColliding(this.character, this.skills)){
-            this.SkillsPlanetIndex--;
-            if (this.SkillsPlanetIndex < 1){
-                this.SkillsPlanetIndex = 6;
-            }
-        }else{
-            this.InfoIndex--;
-            if (this.InfoIndex < 0){
-                this.InfoIndex = 4
-            }
-            this.infoselected = this.infolist[this.InfoIndex];
-        }
+    if (k === 'escape') {
+      if (this.panel) this.closePanel();
+      else if (this.about) this.closeAbout();
+      else this.closeOrbit();
+      return;
     }
-    let GmailElement: HTMLElement | null = null;
-    this.showEmail = false;
-    if (this.infoselected === 'Gmail') {
-        GmailElement = document.querySelector('div[id="Gmail"]');
-    }
-    if (GmailElement) {
-        this.showEmail = true;
-        setTimeout(() => {
-            GmailElement.textContent = 'khaled.gassara@ensi-uma.tn'
-        }, 5000);
-    }
-    if (event.key === 'Enter' && this.seeinfo) {
-        this.seeinfo = false;
-        this.selectLink();
-        if (this.infoselected === 'Gmail'){
-            if(GmailElement){
-                navigator.clipboard.writeText(GmailElement.textContent || GmailElement.innerHTML);
-                GmailElement.textContent = 'Gmail Copied to clipboard.';
-            }
-        }
-    }
-    this.inPlanet = this.inSkillsPlanet || this.inEductPlanet || this.inExpPlanet || this.inProjectPlanet;
-    if (this.keyState['Enter']){
-        this.showDesc = false;
-        if(this.inSkillsPlanet){
-            this.PlayDiscoverSound();
-            this.discoverSkillsPlanet =!this.discoverSkillsPlanet;
-        }else if (this.inEductPlanet){
-            this.PlayDiscoverSound();
-            this.discoverEductPlanet =!this.discoverEductPlanet;
-        }else if (this.inExpPlanet){
-            this.PlayDiscoverSound();
-            this.discoverExpPlanet =!this.discoverExpPlanet;
-        }else if (this.inProjectPlanet) {
-            this.PlayDiscoverSound();
-            this.discoverProjectPlanet =!this.discoverProjectPlanet;
-        }
-    }else if(!this.inPlanet){
-        this.discoverSkillsPlanet = false;
-        this.discoverEductPlanet = false;
-        this.discoverExpPlanet = false;
-        this.discoverProjectPlanet = false;
-    }
+    if (this.panel) return; // let the panel scroll natively
+    if (k === 'f' && !e.repeat) { this.toggleAbout(); return; }
+    if (this.about && k === 'enter') { e.preventDefault(); this.closeAbout(); return; }
 
-    if (this.keyState['e']){
-        this.PlayChangeSound();
-        if(this.isColliding(this.character, this.experience) && this.discoverExpPlanet){
-            this.showDesc = !this.showDesc;
-            this.DescFontSize = 12;
-            if(this.ExpPlanetIndex == 1){
-                this.XDescPos = 1180;
-                this.YDescPos = 250;
-                this.prjgit = 'Unavailable';
-                this.desc = 'Developed automated test cases for Ingenico terminals using Robot Framework, Python, and multithreading for seamless communication.';
-            }else if(this.ExpPlanetIndex == 2){
-                this.XDescPos = 1005;
-                this.YDescPos = 553;
-                this.prjgit = 'Click G'
-                this.desc = 'Developed a real-time car dashboard testing web application using React, Django, and WebSocket protocol.';
-            }else if(this.ExpPlanetIndex == 3){
-                this.XDescPos = 245;
-                this.YDescPos = 553;
-                this.prjgit = 'Click G'
-                this.desc = 'Developed CarMarket, an e-commerce web application for buying and selling cars using React, CSS, and PHP.';
-            }
-        }else if(this.isColliding(this.character, this.project)  && this.discoverProjectPlanet){
-            this.showDesc = !this.showDesc;
-            this.DescFontSize = 10;
-            if(this.PrjPlanetIndex == 1){
-                this.XDescPos = 1740;
-                this.YDescPos = 807;
-                this.prjgit = 'Click G';
-                this.desc = 'Developed Fixprostho, a Windows and Android application for managing dental students tests using Flutter, with data stored locally in CSV files for each teacher.';
-            }else if(this.PrjPlanetIndex == 2){
-                this.XDescPos = 2370;
-                this.YDescPos = 945;
-                this.prjgit = 'Click G'
-                this.desc = 'Implemented a secure CI/CD pipeline for deploying containerized applications using Docker, Jenkins, SonarQube, Trivy, Kubernetes, and GitOps.';
-            }else if(this.PrjPlanetIndex == 3){
-                this.XDescPos = 1512;
-                this.YDescPos = 1181;
-                this.prjgit = 'Click G'
-                this.desc = 'Developed Ninga, a Unity-based video game using C# and Python (cv2) for camera-based finger tracking.';
-            }
-        }else if(this.isColliding(this.character, this.skills)  && this.discoverSkillsPlanet){
-            this.showDesc = !this.showDesc;
-            this.DescFontSize = 15;
-            this.prjgit = 'Unavailable';
-            if(this.SkillsPlanetIndex == 1){
-                this.XDescPos = 1075;
-                this.YDescPos = 1065;
-                this.desc = 'Python, C#\nC++, C\nPHP, JavaScript\nTypeScript, Dart\nJava.';
-            }else if(this.SkillsPlanetIndex == 2){
-                this.XDescPos = 935;
-                this.YDescPos = 1308;
-                this.desc = 'React, Django\nAngular, Tailwind\nHTML5, CSS3\nNode.js, Express.js';
-            }else if(this.SkillsPlanetIndex == 3){
-                this.XDescPos = 295;
-                this.YDescPos = 1308;
-                this.desc = 'Flutter, Windows\nApplications, Unity';
-            }else if(this.SkillsPlanetIndex == 4){
-                this.XDescPos = 155;
-                this.YDescPos = 1065;
-                this.desc = 'PostgreSQL, MySQL\nMongoDB';
-            }else if(this.SkillsPlanetIndex == 5){
-                this.XDescPos = 295;
-                this.YDescPos = 822;
-                this.desc = 'Docker, Kubernetes\nJenkins, Gitlab\nSonarQube\nGit, Github\nTrivy\nGitOps\nAWS, Microsoft Azure';
-            }else if(this.SkillsPlanetIndex == 6){
-                this.XDescPos = 935;
-                this.YDescPos = 822;
-                this.desc = 'Photoshop, Adobe Illustrator\nPremiere Pro, Adobe Animate';
-            }
-        }
+    if (this.orbit) {
+      // Moons deployed: arrows browse, Enter closes, digits jump
+      if ([...LEFT, ...UP].includes(k)) { e.preventDefault(); this.selectMoon(this.sel - 1); }
+      else if ([...RIGHT, ...DOWN].includes(k)) { e.preventDefault(); this.selectMoon(this.sel + 1); }
+      else if (k === 'enter') { e.preventDefault(); this.closeOrbit(); }
+      else if (/^[1-9]$/.test(k)) this.selectMoon(+k - 1);
+      return;
     }
+    if (k === 'enter') {
+      if (this.near) { e.preventDefault(); this.openOrbit(this.near); }
+      return;
+    }
+    if ([...UP, ...DOWN, ...LEFT, ...RIGHT].includes(k)) {
+      e.preventDefault();
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      if (this.about) this.closeAbout(); // start moving = put the hologram away
+      this.keys.add(k);
+      this.autopilot = null;
+      this.greetUntil = 0;
+      if (!this.started) this.started = true;
+    }
+  }
 
-    if(event.key === 'g' && this.showDesc){
-        if(this.prjgit == 'Click G'){
-            if(this.isColliding(this.character, this.experience) && this.discoverExpPlanet){
-                if(this.ExpPlanetIndex == 2){
-                    window.open('https://github.com/KhaledGs5/Dashboard', '_blank');
-                }else if(this.ExpPlanetIndex == 3){
-                    window.open('https://github.com/KhaledGs5/CarMarket', '_blank');
-                }
-            }else if (this.isColliding(this.character, this.project) && this.discoverProjectPlanet){
-                if(this.PrjPlanetIndex == 1){
-                    window.open('https://github.com/KhaledGs5/Fixprostho', '_blank');
-                }else if(this.PrjPlanetIndex == 2){
-                    window.open('https://github.com/KhaledGs5/Secure-CI-CD-Pipeline', '_blank');
-                }else if(this.PrjPlanetIndex == 3){
-                    window.open('https://github.com/KhaledGs5/Ninga', '_blank');
-                }
-            }
-        }
+  /** On-screen buttons feed the same key set as the keyboard. */
+  press(key: string, down: boolean, e?: PointerEvent): void {
+    if (down) {
+      e?.preventDefault();
+      (e?.target as HTMLElement | undefined)?.setPointerCapture?.(e!.pointerId);
+      if (this.about) this.closeAbout();
+      this.keys.add(key);
+      this.autopilot = null;
+      this.greetUntil = 0;
+      this.started = true;
+    } else {
+      this.keys.delete(key);
     }
+  }
+
+  private swipeX = 0;
+  swipeStart(e: TouchEvent): void { this.swipeX = e.touches[0].clientX; }
+  swipeEnd(e: TouchEvent): void {
+    const dx = e.changedTouches[0].clientX - this.swipeX;
+    if (Math.abs(dx) > 50) this.selectMoon(this.sel + (dx < 0 ? 1 : -1));
   }
 
   @HostListener('window:keyup', ['$event'])
-  handleKeyUp(event: KeyboardEvent) {
-    this.keyState[event.key] = false;
+  onKeyUp(e: KeyboardEvent): void {
+    this.keys.delete(e.key.toLowerCase());
   }
 
-  selectLink() {
-    let linkElement: HTMLElement | null = null;
+  @HostListener('window:blur')
+  onBlur(): void {
+    this.keys.clear();
+  }
 
-    if (this.infoselected === 'Linkedin') {
-        linkElement = document.querySelector('a[href="https://www.linkedin.com/in/khaled-gassara/"]');
-    } else if (this.infoselected === 'Facebook') {
-        linkElement = document.querySelector('a[href="https://www.facebook.com/khaledgassara55"]');
-    } else if (this.infoselected === 'CodeForces') {
-        linkElement = document.querySelector('a[href="https://codeforces.com/profile/KhaledGs"]');
-    } else if (this.infoselected === 'Github') {
-        linkElement = document.querySelector('a[href="https://github.com/KhaledGs5"]');
-    }
+  // --------------------------------------------------------------- actions
 
-    if (linkElement) {
-        linkElement.click();
-    }
- }
+  openPanel(id: SectionId): void {
+    this.keys.clear();
+    this.panel = id;
+    this.bubble = -1;
+    this.play('discover');
+  }
 
-  updatePosition() {
-    const now = performance.now();
-    
-    if (this.greet && now >= this.MissionEndTime) {
-        this.greet = false;
-        this.welcMessage = true;
-        this.MessageWidth = 300;
-        this.messageimg = 'WelcomingMessage.png';
-        this.MissionEndTime = now + this.WelcomingMessageDelay;
-    }
+  closePanel(): void {
+    this.panel = null;
+  }
 
-    if (this.welcMessage && now >= this.MissionEndTime) {
-        this.MessageWidth = 0;
-        if(now >= this.MissionEndTime + 500){
-            this.welcMessage = false;
-            this.MessageWidth = 300;
-            this.controlMessage = true;
-            this.messageimg = 'ControlMessage.png';
-            this.MissionEndTime = now + this.ControlMessageDelay;
-        }
-    }
+  /** About me: the astronaut raises a hand and a hologram card springs out of it. */
+  openAbout(): void {
+    if (this.classic) { this.travel('about'); return; }
+    this.orbit = null;
+    this.panel = null;
+    this.autopilot = null;
+    this.keys.clear();
+    this.greetUntil = 0;
+    this.bubble = -1;
+    this.started = true;
+    this.aboutSide = this.facing === -1 ? 'r' : 'l';
+    this.about = true;
+    this.play('discover');
+  }
 
-    if(this.controlMessage && now >= this.MissionEndTime) {
-        this.MessageWidth = 0;
-        if(now >= this.MissionEndTime + 500){
-            this.controlMessage = false;
-            this.MessageWidth = 300;
-            this.seeInfoMessage = true;
-            this.messageimg = 'SeeInfoMessage.png';
-            this.MissionEndTime = now + this.SeeInfoMessageDelay;
-        }
-    }
+  closeAbout(): void {
+    if (!this.about) return;
+    this.about = false;
+    this.infoOutUntil = performance.now() + 260;
+  }
 
-    if (this.seeInfoMessage && now >= this.MissionEndTime) {
-        this.MessageWidth = 0;
-        this.seeInfoMessage = false;
-    }
+  toggleAbout(): void {
+    if (this.about) this.closeAbout();
+    else this.openAbout();
+  }
 
-    if(!this.isGrounded && this.ypos < 1760 && !this.keyState['z']){
-        this.ypos += this.Gravity;
-    }
+  openOrbit(p: Planet): void {
+    this.about = false;
+    this.keys.clear();
+    this.vx = this.vy = 0;
+    this.bubble = -1;
+    if (this.orbit !== p) this.sel = 0;
+    this.orbit = p;
+    this.play('discover');
+  }
 
-    if (this.keyState['z']) {
-        this.ypos = Math.max(this.ypos - this.step - 2, 0);
-        this.isGrounded = false;
-        this.PlayFlyingSound();
-        this.StopLandingSound();
-        this.StopWalkingSound();
-    }else{
-        this.StopFlyingSound();
+  closeOrbit(): void {
+    this.orbit = null;
+  }
+
+  selectMoon(i: number): void {
+    if (!this.orbit) return;
+    const n = this.moons[this.orbit.id].length;
+    const next = ((i % n) + n) % n;
+    if (next === this.sel) return;
+    this.sel = next;
+    this.play('change');
+  }
+
+  planetClick(p: Planet): void {
+    if (this.orbit === p) this.closeOrbit();
+    else if (this.near === p) this.openOrbit(p);
+    else this.travel(p.id);
+  }
+
+  travel(id: SectionId): void {
+    if (this.classic) {
+      document.getElementById('sec-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
     }
-    if (this.keyState['s']) {
-        this.ypos = Math.min(this.ypos + this.step + 2, 1760);
-        this.isGrounded = false;
-        this.StopLandingSound();
+    if (id === 'about') { this.openAbout(); return; }
+    this.about = false;
+    const planet = this.planets.find((p) => p.id === id)!;
+    this.panel = null;
+    if (this.orbit === planet) return;
+    this.orbit = null;
+    this.started = true;
+    this.greetUntil = 0;
+    this.autopilot = {
+      planet,
+      tx: planet.x + planet.size / 2 - SPRITE / 2,
+      ty: planet.y + planet.size / 2 - SPRITE / 2 - 20,
+    };
+  }
+
+  mapClick(e: MouseEvent): void {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const wx = (e.clientX - rect.left) / this.mapScale;
+    const wy = (e.clientY - rect.top) / this.mapScale;
+    let best = this.planets[0];
+    let bestD = Infinity;
+    for (const p of this.planets) {
+      const d = Math.hypot(p.x + p.size / 2 - wx, p.y + p.size / 2 - wy);
+      if (d < bestD) { bestD = d; best = p; }
     }
-    if (this.keyState['q']) {
-        this.xpos = Math.max(this.xpos - this.step - this.Xoffset, 0);
-        this.scale = 1;
-        if(this.isGrounded && !this.isFloating){
-            this.PlayWalkingSound();
-        }
+    this.travel(best.id);
+  }
+
+  setClassic(on: boolean): void {
+    this.classic = on;
+    this.panel = null;
+    this.orbit = null;
+    this.keys.clear();
+    this.stopLoops();
+    localStorage.setItem('pf-view', on ? 'classic' : 'game');
+  }
+
+  toggleSound(): void {
+    this.soundOn = !this.soundOn;
+    localStorage.setItem('pf-sound', this.soundOn ? 'on' : 'off');
+    if (!this.soundOn) this.stopLoops();
+  }
+
+  copyEmail(): void {
+    navigator.clipboard?.writeText(this.profile.email);
+    this.copied = true;
+    setTimeout(() => (this.copied = false), 1600);
+  }
+
+  // ------------------------------------------------------------ game loop
+
+  private loop = (t: number): void => {
+    const dt = Math.min((t - this.last) / 1000, 1 / 20);
+    this.last = t;
+    if (!this.classic) {
+      this.step(dt, t);
+      this.render(dt);
     }
-    if (this.keyState['d']) {
-        this.xpos = Math.min(this.xpos + this.step + this.Xoffset, 2800);
-        this.scale = -1;
-        if(this.isGrounded && !this.isFloating){
-            this.PlayWalkingSound();
-        }
-    }else if(!this.keyState['d'] && !this.keyState['q']){
-        this.StopWalkingSound();
-    }
-    if(!this.isFloating && !this.isGrounded){
-        this.PlayLandingSound();
-    }else{
-        this.StopLandingSound();
-    }
-    if (this.keyState['f']) {
-        this.seeinfo = true;
-        this.InfoWidth = 50;
-        this.InfoHeight = 50;
-        if (this.xpos > 2340) {
-            this.scale = 1;
-        }else if (this.xpos < 600) {
-            this.scale = -1;
-        }
+    this.raf = requestAnimationFrame(this.loop);
+  };
+
+  private held(list: string[]): boolean {
+    for (const k of list) if (this.keys.has(k)) return true;
+    return false;
+  }
+
+  private step(dt: number, now: number): void {
+    const up = this.held(UP);
+    const down = this.held(DOWN);
+    const dir = (this.held(RIGHT) ? 1 : 0) - (this.held(LEFT) ? 1 : 0);
+    let anim: Anim;
+    let tilt = 0;
+
+    if (this.autopilot) {
+      const { tx, ty, planet } = this.autopilot;
+      const ease = 1 - Math.exp(-dt * 5.5);
+      const dx = tx - this.x;
+      this.x += dx * ease;
+      this.y += (ty - this.y) * ease;
+      this.vx = this.vy = 0;
+      if (Math.abs(dx) > 4) this.facing = dx > 0 ? -1 : 1;
+      tilt = Math.abs(dx) > 40 ? 25 : 0;
+      anim = 'flame';
+      if (Math.hypot(tx - this.x, ty - this.y) < 6) {
+        this.autopilot = null;
+        this.zone.run(() => this.openOrbit(planet));
+      }
     } else {
-        if(this.seeinfo){
-            this.afterseeinfo = true;
-            this.seeinfo = false;
-            setTimeout(() => {
-                this.afterseeinfo = false;
-            }, 150); 
-        }
-        this.InfoWidth = 0;
-        this.InfoHeight = 0;
+      this.vx += (dir * RUN_SPEED - this.vx) * Math.min(1, dt * ACCEL);
+      if (dir) this.facing = dir > 0 ? -1 : 1;
+
+      const hovering = !!this.near || this.about;
+      if (up) this.vy += (-FLY_SPEED - this.vy) * Math.min(1, dt * ACCEL);
+      else if (down) this.vy += (FLY_SPEED - this.vy) * Math.min(1, dt * ACCEL);
+      else if (hovering) this.vy *= Math.max(0, 1 - dt * 7);
+      else this.vy = Math.min(this.vy + GRAVITY * dt, MAX_FALL);
+
+      this.x = Math.max(0, Math.min(MAX_X, this.x + this.vx * dt));
+      this.y = Math.max(0, Math.min(FLOOR_Y, this.y + this.vy * dt));
+      if (this.y >= FLOOR_Y && this.vy > 0) this.vy = 0;
+      if (this.y <= 0 && this.vy < 0) this.vy = 0;
+      const grounded = this.y >= FLOOR_Y;
+
+      if (up) {
+        this.flyTime += dt;
+        anim = this.flyTime < 0.18 ? 'fly' : 'flame';
+        tilt = dir ? 25 : 0;
+      } else {
+        this.flyTime = 0;
+        if (now < this.greetUntil) anim = 'greet';
+        else if (this.about) anim = 'info';
+        else if (now < this.infoOutUntil) anim = 'infoOut';
+        else if (!grounded && !hovering && this.vy > 120) anim = 'fall';
+        else if (grounded && Math.abs(this.vx) > 60) anim = 'walk';
+        else anim = 'idle';
+      }
+      this.setSounds(anim === 'walk', up, anim === 'fall');
     }
 
-
-    if (this.keyState['z']) {
-        if((this.keyState['q'] || this.keyState['d'])){
-            this.rotangle = 25;
-        }else{
-            this.rotangle = 0;
-        }
-        this.fly = true; 
-        this.flyTimeout = setTimeout(() => {
-            this.fly = false; 
-            this.flynflame = true;
-        }, 200); 
-    } else {
-        this.rotangle = 0;
-        clearTimeout(this.flyTimeout); 
-        this.fly = false; 
-        this.flynflame = false;
+    // proximity: only touches Angular when the planet actually changes
+    const cx = this.x + SPRITE / 2;
+    const cy = this.y + SPRITE / 2 + 20;
+    let near: Planet | null = null;
+    for (const p of this.planets) {
+      const r = p.size / 2;
+      if (Math.hypot(p.x + r - cx, p.y + r - cy) < r * 0.8) { near = p; break; }
     }
+    if (near !== this.near) this.zone.run(() => (this.near = near));
 
-
-    this.walk = !this.fly && (this.keyState['q'] || this.keyState['d']) && this.isGrounded;
-    this.land = !this.fly && !this.isGrounded && !this.keyState['s'];
-    
-    window.requestAnimationFrame(() => {
-        this.updatePosition();
-        this.updateScreenPosition();
-    });
+    this.applyAnim(anim, tilt);
   }
 
-  // Update Screen Position --------------------------------
-
-  updateScreenPosition() {
-    this.smoothScrollTo(this.xpos - window.innerWidth / 2 + 150, 
-                this.ypos - window.innerHeight / 2 + 150);
+  private applyAnim(anim: Anim, tilt: number): void {
+    const sprite = this.spriteRef.nativeElement;
+    if (anim !== this.anim) {
+      this.anim = anim;
+      sprite.className = 'sprite ' + ANIMS[anim].cls;
+      sprite.style.backgroundImage = `url("assets/${ANIMS[anim].img}")`;
+    }
+    const tf = `scaleX(${this.facing}) rotate(${-tilt}deg)`;
+    if (tf !== this.spriteTransform) {
+      this.spriteTransform = tf;
+      sprite.style.transform = tf;
+    }
+    const bob = (!!this.near && anim === 'idle') || (this.about && !!this.near);
+    if (bob !== this.bobbing) {
+      this.bobbing = bob;
+      this.bobRef.nativeElement.classList.toggle('bobbing', bob);
+    }
   }
 
-  smoothScrollTo(TargetX: number, TargetY: number) {
-    const currentX = window.scrollX;
-    const currentY = window.scrollY;
-    const duration = 130;
-    const startTime = performance.now();
+  private viewW(): number { return this.viewportRef.nativeElement.clientWidth || window.innerWidth; }
+  private viewH(): number { return this.viewportRef.nativeElement.clientHeight || window.innerHeight; }
+  /** Card docks at the bottom on portrait phones/tablets, on the right otherwise (incl. landscape phones). */
+  private narrow(): boolean {
+    const vw = this.viewW(), vh = this.viewH();
+    return vw < 900 && !(vh <= 520 && vw > vh);
+  }
 
-    const maxScrollX = 1500;
-    const maxScrollY = document.documentElement.scrollHeight - window.innerHeight;
+  private z = 1;        // current (smoothed) world zoom
+  private zSet = 0;     // last value pushed to the --z CSS variable
 
-
-    const finalTargetX = Math.min(TargetX, maxScrollX);
-    const finalTargetY = Math.min(TargetY, maxScrollY);
-
-    function scrollStep(timestamp: number) {
-        const progress = Math.min((timestamp - startTime) / duration, 1);
-        const easeProgress = progress < 0.5 ? 2 * progress * progress : -1 + (4 - 2 * progress) * progress;
-
-        window.scrollTo(
-            currentX + easeProgress * (finalTargetX - currentX),
-            currentY + easeProgress * (finalTargetY - currentY)
-        );
-
-        if (progress < 1) {
-            requestAnimationFrame(scrollStep);
-        }
+  /** Zoom the world so it fits phones, tablets and desktops; zoom out further so an open orbit fits beside the card. */
+  private targetZoom(): number {
+    const vw = this.viewW(), vh = this.viewH();
+    let z = Math.min(1, vh / 950, vw / (vw < vh ? 800 : 1300));
+    if (this.orbit) {
+      const span = this.orbit.size + 280; // ring + moons + labels, in world px
+      z = this.narrow()
+        ? Math.min(z, (vh * 0.54 - 120) / span, (vw - 20) / span)
+        : Math.min(z, (vh - 120) / span, (vw * 0.62) / span);
     }
+    return Math.max(0.3, z);
+  }
 
-    requestAnimationFrame(scrollStep);
-}
+  private zoom(): number { return this.z; }
 
-
-
-// Animations  --------------------------------
-  
-
-  getAnimationClass() {
-    if (this.flynflame) {
-        this.sprite = 'Fly&FlameSeq.png';
-        return 'FlynFlameAnimation';
-    } else if (this.fly) {
-        this.sprite = 'FlySeq.png';
-        return 'FlyAnimation';
-    } else if (this.land) {
-        this.sprite = 'Fly&LandSeq.png';
-        return 'LandAnimation';
-    } else if (this.walk) {
-        this.sprite = 'WalkSeq.png';
-        return 'WalkAnimation';
-    } else if (this.greet) {
-        this.sprite = 'GreetingSeq.png';
-        return 'GreetingAnimation';
-    } else if (this.seeinfo) {
-        this.sprite = 'SeeInfoSeq.png';
-        return 'SeeInfoAnimation';
-    } else if (this.afterseeinfo) {
-        this.sprite = 'SeeInfoSeq.png';
-        return 'DontSeeInfoAnimation';
-    } else if (this.isFloating){
-        this.sprite = 'Idle.png'; 
-        return 'Floating'; 
-    }else {
-        this.sprite = 'Idle.png';
-        return '';
+  /** Screen point (px) the focus should sit at, and the world point to focus on. */
+  private focus(): { fx: number; fy: number; ox: number; oy: number } {
+    const vw = this.viewW(), vh = this.viewH();
+    if (this.orbit) {
+      const cx = this.orbit.x + this.orbit.size / 2, cy = this.orbit.y + this.orbit.size / 2;
+      return this.narrow()
+        ? { fx: cx, fy: cy, ox: vw / 2, oy: (110 + vh * 0.54) / 2 }   // card docked at the bottom
+        : { fx: cx, fy: cy, ox: vw * 0.33, oy: vh / 2 + 42 };          // card docked on the right
     }
+    return { fx: this.x + SPRITE / 2, fy: this.y + SPRITE / 2, ox: vw / 2, oy: vh / 2 };
+  }
+
+  /** Hand position on screen for a given camera, and the card's size (screen px). */
+  private holoBox(camX: number, camY: number) {
+    const card = this.holoCardRef.nativeElement, z = this.z;
+    const handX = this.x + (this.aboutSide === 'r' ? HAND_X_RIGHT : SPRITE - HAND_X_RIGHT);
+    const hx = (handX - camX) * z, hy = (this.y + HAND_Y - camY) * z;
+    const left = this.aboutSide === 'r' ? hx - HOLO_INSET : hx + HOLO_INSET - card.offsetWidth;
+    return { left, right: left + card.offsetWidth, top: hy - HOLO_GAP - card.offsetHeight, hy };
+  }
+
+  private targetCamX(): number {
+    let cam = this.followCamX();
+    if (this.about) {
+      const vw = this.viewW(), b = this.holoBox(cam, 0);
+      if (b.right > vw - 12) cam += (b.right - (vw - 12)) / this.z;
+      else if (b.left < 12) cam -= (12 - b.left) / this.z;
+    }
+    return cam;
+  }
+
+  private targetCamY(): number {
+    let cam = this.followCamY();
+    if (this.about) {
+      const top = this.narrow() ? 112 : 84, b = this.holoBox(0, cam);
+      if (b.top < top) cam -= (top - b.top) / this.z;
+    }
+    return cam;
+  }
+
+  private followCamX(): number {
+    const z = this.zoom(), vw = this.viewW() / z;
+    const { fx, ox } = this.focus();
+    if (this.orbit) return fx - ox / z; // open planet must sit beside the card, even past the world edge
+    if (vw >= WORLD_W) return (WORLD_W - vw) / 2;
+    return Math.max(0, Math.min(WORLD_W - vw, fx - ox / z));
+  }
+
+  private followCamY(): number {
+    const z = this.zoom(), vh = this.viewH() / z;
+    const { fy, oy } = this.focus();
+    if (this.orbit && this.narrow()) return fy - oy / z;
+    if (vh >= WORLD_H) return (WORLD_H - vh) / 2;
+    // when moons are out, allow drifting above the world so the top moon clears the HUD
+    return Math.max(this.orbit ? -120 / z : 0, Math.min(WORLD_H - vh, fy - oy / z));
+  }
+
+  private render(dt: number): void {
+    const f = 1 - Math.exp(-dt * CAMERA_FOLLOW);
+    this.z += (this.targetZoom() - this.z) * f;
+    if (Math.abs(this.z - this.zSet) > 0.002) {
+      this.zSet = this.z;
+      this.worldRef.nativeElement.style.setProperty('--z', this.z.toFixed(3));
+    }
+    this.camX += (this.targetCamX() - this.camX) * f;
+    this.camY += (this.targetCamY() - this.camY) * f;
+
+    const z = this.zoom();
+    this.worldRef.nativeElement.style.transform =
+      `translate3d(${-Math.round(this.camX * z)}px, ${-Math.round(this.camY * z)}px, 0) scale(${z})`;
+    this.playerRef.nativeElement.style.transform =
+      `translate3d(${Math.round(this.x)}px, ${Math.round(this.y)}px, 0)`;
+
+    const s = this.mapScale;
+    this.mapDotRef.nativeElement.style.transform =
+      `translate3d(${((this.x + SPRITE / 2) * s).toFixed(1)}px, ${((this.y + SPRITE / 2) * s).toFixed(1)}px, 0)`;
+    const mv = this.mapViewRef.nativeElement.style;
+    mv.transform = `translate3d(${(this.camX * s).toFixed(1)}px, ${(this.camY * s).toFixed(1)}px, 0)`;
+    mv.width = `${Math.min(MAP_W, (this.viewW() / z) * s)}px`;
+    mv.height = `${Math.min(this.mapH, (this.viewH() / z) * s)}px`;
+  }
+
+  // ---------------------------------------------------------------- assets
+
+  private preload(): void {
+    for (const a of Object.values(ANIMS)) new Image().src = 'assets/' + a.img;
+    const mk = (src: string, rate: number, vol: number, loop: boolean) => {
+      const a = new Audio('assets/' + src);
+      a.preload = 'auto';
+      a.loop = loop;
+      a.volume = vol;
+      a.playbackRate = rate;
+      (a as any).preservesPitch = false;
+      return a;
+    };
+    this.sfx = {
+      walk: mk('WalkingAudio.mp3', 1.8, 0.5, true),
+      fly: mk('FlyingAudio.mp3', 1.8, 0.35, true),
+      land: mk('LandingAudio.mp3', 1.8, 0.3, true),
+      discover: mk('Discover.mp3', 1.8, 0.4, false),
+      change: mk('Change.mp3', 1, 0.25, false),
+    };
+  }
+
+  private setLoop(a: HTMLAudioElement, on: boolean): void {
+    if (on && this.soundOn) {
+      if (a.paused) { a.playbackRate = 1.8; a.play().catch(() => {}); }
+    } else if (!a.paused) {
+      a.pause();
+      a.currentTime = 0;
+    }
+  }
+
+  private setSounds(walk: boolean, fly: boolean, land: boolean): void {
+    if (!this.sfx) return;
+    this.setLoop(this.sfx.walk, walk);
+    this.setLoop(this.sfx.fly, fly);
+    this.setLoop(this.sfx.land, land);
+  }
+
+  private stopLoops(): void {
+    this.setSounds(false, false, false);
+  }
+
+  private play(name: 'discover' | 'change'): void {
+    if (!this.sfx || !this.soundOn) return;
+    const a = this.sfx[name];
+    a.currentTime = 0;
+    a.playbackRate = name === 'change' ? 1 : 1.8;
+    a.play().catch(() => {});
   }
 }
