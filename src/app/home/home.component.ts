@@ -24,15 +24,21 @@ const HOLO_INSET = 26;   // hand sits this far in from the card's near edge
 const HOLO_GAP = 46;     // beam length between hand and card
 
 type Anim = 'idle' | 'walk' | 'fly' | 'flame' | 'fall' | 'greet' | 'info' | 'infoOut';
-const ANIMS: Record<Anim, { img: string; cls: string }> = {
-  idle: { img: 'Idle.png', cls: '' },
-  walk: { img: 'WalkSeq.png', cls: 'a-walk' },
-  fly: { img: 'FlySeq.png', cls: 'a-fly' },
-  flame: { img: 'Fly&FlameSeq.png', cls: 'a-flame' },
-  fall: { img: 'Fly&LandSeq.png', cls: 'a-flame' },
-  greet: { img: 'GreetingSeq.png', cls: 'a-greet' },
-  info: { img: 'SeeInfoSeq.png', cls: 'a-info' },       // raises the hand and holds it
-  infoOut: { img: 'SeeInfoSeq.png', cls: 'a-info-out' }, // lowers it again
+// All astronaut frames live in ONE atlas (assets/Astronaut.png, 13 columns of 300px frames, 3900x3000).
+// Switching animation only moves background-position, so the sprite can never flash blank while a
+// different sheet downloads/decodes, and the image stays within mobile GPU texture limits.
+const ATLAS = 'assets/Astronaut.png';
+const ATLAS_COLS = 13;
+interface Seq { start: number; frames: number; dur: number; loop?: boolean; reverse?: boolean }
+const SEQS: Record<Anim, Seq> = {
+  idle: { start: 0, frames: 1, dur: 1 },
+  walk: { start: 1, frames: 45, dur: 0.45, loop: true },
+  fly: { start: 46, frames: 10, dur: 0.18 },
+  flame: { start: 56, frames: 16, dur: 0.2, loop: true },
+  fall: { start: 72, frames: 16, dur: 0.2, loop: true },
+  greet: { start: 88, frames: 30, dur: 1 },
+  info: { start: 118, frames: 10, dur: 0.22 },                   // raises the hand and holds it
+  infoOut: { start: 118, frames: 10, dur: 0.22, reverse: true }, // lowers it again
 };
 
 export interface Moon {
@@ -154,11 +160,14 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   private raf = 0;
   private last = 0;
   private anim: Anim | null = null;
+  private animStart = 0;
+  private frameIdx = -1;
   private spriteTransform = '';
   private bobbing = false;
   private isBrowser: boolean;
   private timers: any[] = [];
 
+  private atlasImg: HTMLImageElement | null = null;
   private sfx: Record<'walk' | 'fly' | 'land' | 'discover' | 'change', HTMLAudioElement> | null = null;
 
   constructor(private zone: NgZone, @Inject(PLATFORM_ID) platformId: object) {
@@ -494,15 +503,24 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     if (near !== this.near) this.zone.run(() => (this.near = near));
 
-    this.applyAnim(anim, tilt);
+    this.applyAnim(anim, tilt, now);
   }
 
-  private applyAnim(anim: Anim, tilt: number): void {
+  private applyAnim(anim: Anim, tilt: number, now: number): void {
     const sprite = this.spriteRef.nativeElement;
     if (anim !== this.anim) {
       this.anim = anim;
-      sprite.className = 'sprite ' + ANIMS[anim].cls;
-      sprite.style.backgroundImage = `url("assets/${ANIMS[anim].img}")`;
+      this.animStart = now;
+    }
+    const q = SEQS[anim];
+    let f = Math.floor(((now - this.animStart) / 1000 / q.dur) * q.frames);
+    f = q.loop ? f % q.frames : Math.min(q.frames - 1, f);
+    if (q.reverse) f = q.frames - 1 - f;
+    const idx = q.start + f;
+    if (idx !== this.frameIdx) {
+      this.frameIdx = idx;
+      sprite.style.backgroundPosition =
+        `${-(idx % ATLAS_COLS) * SPRITE}px ${-Math.floor(idx / ATLAS_COLS) * SPRITE}px`;
     }
     const tf = `scaleX(${this.facing}) rotate(${-tilt}deg)`;
     if (tf !== this.spriteTransform) {
@@ -627,7 +645,10 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   // ---------------------------------------------------------------- assets
 
   private preload(): void {
-    for (const a of Object.values(ANIMS)) new Image().src = 'assets/' + a.img;
+    const atlas = new Image();
+    atlas.src = ATLAS;
+    atlas.decode?.().catch(() => {});
+    this.atlasImg = atlas; // keep a reference so the decoded image stays cached
     const mk = (src: string, rate: number, vol: number, loop: boolean) => {
       const a = new Audio('assets/' + src);
       a.preload = 'auto';

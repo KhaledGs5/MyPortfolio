@@ -385,7 +385,8 @@ kbd {
 .sprite {
   width: 100%;
   height: 100%;
-  background: url('/assets/Idle.png') no-repeat 0 0;
+  background: url('/assets/Astronaut.png') no-repeat 0 0;
+  background-size: 3900px 3000px;
   transition: transform 0.12s ease-out;
 }
 .bubble {
@@ -413,18 +414,7 @@ kbd {
   border-bottom-color: #fff;
 }
 
-.a-walk { animation: walk 0.45s steps(45) infinite; }
-.a-fly { animation: fly 0.18s steps(9) forwards; }
-.a-flame { animation: flame 0.2s steps(16) infinite; }
-.a-greet { animation: greet 1s steps(29) forwards; }
-.a-info { animation: fly 0.22s steps(9) forwards; }
-.a-info-out { animation: fly-back 0.22s steps(9) forwards; }
 
-@keyframes walk { to { background-position: -13500px 0; } }
-@keyframes fly { to { background-position: -2700px 0; } }
-@keyframes fly-back { from { background-position: -2700px 0; } to { background-position: 0 0; } }
-@keyframes flame { to { background-position: -4800px 0; } }
-@keyframes greet { to { background-position: -8700px 0; } }
 @keyframes sheet-x { from { background-position-x: 0%; } to { background-position-x: 108.3333%; } }
 @keyframes sheet-y { from { background-position-y: 0%; } to { background-position-y: 125%; } }
 @keyframes float { 50% { transform: translate(5px, -6px); } }
