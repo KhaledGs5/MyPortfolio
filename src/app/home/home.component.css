@@ -227,7 +227,7 @@ kbd {
   gap: 10px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  overflow: visible; /* no round clip: Education's ring reaches into the image corners */
   background-color: transparent;
   background-repeat: no-repeat;
   background-position: 0 0;
